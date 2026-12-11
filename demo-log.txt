@@ -1,0 +1,54 @@
+===== 1. REGISTER =====
+$ curl -X POST http://localhost:3000/register -H Content-Type: application/json -d {"email":"alice@example.com","password":"MatKhau@123"}
+{"id":1,"email":"alice@example.com"}
+[HTTP 201]
+
+===== 2. LOGIN =====
+$ curl -X POST http://localhost:3000/login ...
+{"token":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIiwiZW1haWwiOiJhbGljZUBleGFtcGxlLmNvbSIsImlhdCI6MTc5Njk3OTEyOSwiZXhwIjoxNzk2OTgwMDI5fQ.EiBvry8On9a7piS1nSvcr1e7ayAdgtb-cXEtNYOy-MM","tokenType":"Bearer","expiresIn":900}
+
+===== 3. ME (token hợp lệ) =====
+$ curl http://localhost:3000/me -H Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIiwiZW1haWwiOiJhbGljZUBleGFtcGxlLmNvbSIsImlhdCI6MTc5Njk3OTEyOSwiZXhwIjoxNzk2OTgwMDI5fQ.EiBvry8On9a7piS1nSvcr1e7ayAdgtb-cXEtNYOy-MM
+{"id":1,"email":"alice@example.com","createdAt":"2026-12-11T08:52:08.801Z"}
+[HTTP 200]
+
+===== 4. ME không có token -> 401 =====
+$ curl http://localhost:3000/me
+{"error":"Thiếu token"}
+[HTTP 401]
+
+===== 5. ME với token bị sửa 1 ký tự payload -> 401 =====
+$ curl http://localhost:3000/me -H Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiAxIiwiZW1haWwiOiJhbGljZUBleGFtcGxlLmNvbSIsImlhdCI6MTc5Njk3OTEyOSwiZXhwIjoxNzk2OTgwMDI5fQ.EiBvry8On9a7piS1nSvcr1e7ayAdgtb-cXEtNYOy-MM
+{"error":"Token không hợp lệ hoặc đã hết hạn"}
+[HTTP 401]
+
+===== 6. Sai email vs sai mật khẩu -> cùng thông điệp =====
+$ curl -X POST http://localhost:3000/login -H Content-Type: application/json -d {"email":"khongton@example.com","password":"MatKhau@123"}
+{"error":"Email hoặc mật khẩu không đúng"}
+[HTTP 401]
+
+$ curl -X POST http://localhost:3000/login -H Content-Type: application/json -d {"email":"alice@example.com","password":"sai-mat-khau"}
+{"error":"Email hoặc mật khẩu không đúng"}
+[HTTP 401]
+
+===== 7. Rate limit: thêm 4 lần sai (tổng 5), lần sau bị khóa =====
+Lần sai #2 -> HTTP 401
+Lần sai #3 -> HTTP 401
+Lần sai #4 -> HTTP 401
+Lần sai #5 -> HTTP 401
+
+Lần thử tiếp theo (kể cả mật khẩu ĐÚNG):
+$ curl -i -X POST http://localhost:3000/login -H Content-Type: application/json -d {"email":"alice@example.com","password":"MatKhau@123"}
+HTTP/1.1 429 Too Many Requests
+X-Powered-By: Express
+Retry-After: 899
+Content-Type: application/json; charset=utf-8
+Content-Length: 103
+ETag: W/"67-S9ji17mIKM/nANKA7nkTfm3I498"
+Date: Fri, 11 Dec 2026 08:52:10 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Đăng nhập tạm bị khóa do nhập sai quá nhiều lần. Vui lòng thử lại sau."}
+[HTTP 429]
+
